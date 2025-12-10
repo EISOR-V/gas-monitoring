@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gas Monitoring Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .header {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 28px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-info span {
+            color: #666;
+            font-weight: 500;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+
+        .btn-danger {
+            background: #f56565;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #e53e3e;
+        }
+
+        .btn-success {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #38a169;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 20px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .status-card {
+            text-align: center;
+            padding: 30px;
+        }
+
+        .status-indicator {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            font-weight: bold;
+            color: white;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .status-safe {
+            background: linear-gradient(135deg, #48bb78, #38a169);
+        }
+
+        .status-warning {
+            background: linear-gradient(135deg, #ed8936, #dd6b20);
+        }
+
+        .status-danger {
+            background: linear-gradient(135deg, #f56565, #e53e3e);
+        }
+
+        .metric {
+            margin: 15px 0;
+            padding: 15px;
+            background: #f7fafc;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .metric-label {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .metric-value {
+            color: #333;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .alert-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .alert-table th {
+            background: #667eea;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .alert-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .alert-table tr:hover {
+            background: #f7fafc;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-danger {
+            background: #fed7d7;
+            color: #c53030;
+        }
+
+        .badge-warning {
+            background: #feebc8;
+            color: #c05621;
+        }
+
+        .badge-safe {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 20px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-box {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-box .label {
+            color: #666;
+            font-size: 12px;
+            margin-bottom: 5px;
+        }
+
+        .stat-box .value {
+            color: #333;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 2000;
+            display: none;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .notification.show {
+            display: block;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border: none;
+            background: none;
+            color: #666;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom: 2px solid #667eea;
+            margin-bottom: -2px;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>🛡️ Gas Monitoring System</h1>
+            <p style="color: #666; margin-top: 5px;">Real-time Safety Monitoring Dashboard</p>
+        </div>
+        <div class="user-info">
+            <span>👤 {{ username }} ({{ role }})</span>
+            {% if role == 'admin' %}
+            <button class="btn btn-primary" onclick="openConfigModal()">⚙️ Settings</button>
+            {% endif %}
+            <button class="btn btn-danger" onclick="location.href='/logout'">Logout</button>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <div class="card status-card">
+            <h2>System Status</h2>
+            <div class="status-indicator status-safe" id="statusIndicator">
+                <span id="statusEmoji">✓</span>
+            </div>
+            <h3 id="statusText" style="color: #48bb78; font-size: 24px;">SAFE</h3>
+            <p id="lastUpdate" style="color: #999; margin-top: 10px;">Loading...</p>
+        </div>
+
+        <div class="card">
+            <h2>Current Readings</h2>
+            <div class="metric">
+                <div class="metric-label">Gas Concentration</div>
+                <div class="metric-value" id="gasValue">0 PPM</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Motion Detection</div>
+                <div class="metric-value" id="motionValue">No Motion</div>
+            </div>
+            <div class="controls">
+                <button class="btn btn-primary" onclick="toggleBuzzer()" id="buzzerBtn">🔊 Toggle Buzzer</button>
+                <button class="btn btn-success" onclick="exportData()">📥 Export CSV</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Quick Statistics (Today)</h2>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="label">Total Alerts</div>
+                    <div class="value" id="totalAlerts">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">Danger</div>
+                    <div class="value" id="dangerCount" style="color: #f56565;">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">Warnings</div>
+                    <div class="value" id="warningCount" style="color: #ed8936;">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">Max Gas</div>
+                    <div class="value" id="maxGas">0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('chart')">📊 Live Chart</button>
+            <button class="tab" onclick="switchTab('alerts')">⚠️ Alert History</button>
+            <button class="tab" onclick="switchTab('stats')">📈 Statistics</button>
+        </div>
+
+        <div id="chartTab" class="tab-content active">
+            <div class="chart-container">
+                <canvas id="gasChart"></canvas>
+            </div>
+        </div>
+
+        <div id="alertsTab" class="tab-content">
+            <table class="alert-table">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Level</th>
+                        <th>Gas Value</th>
+                        <th>Motion</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="alertTableBody">
+                    <tr><td colspan="5" style="text-align: center; padding: 20px;">Loading alerts...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="statsTab" class="tab-content">
+            <div class="chart-container">
+                <canvas id="statsChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Configuration Modal -->
+    <div id="configModal" class="modal">
+        <div class="modal-content">
+            <h2>⚙️ Sensor Configuration</h2>
+            <div class="form-group">
+                <label>Warning Threshold (PPM)</label>
+                <input type="number" id="warningThreshold" value="300">
+            </div>
+            <div class="form-group">
+                <label>Danger Threshold (PPM)</label>
+                <input type="number" id="dangerThreshold" value="500">
+            </div>
+            <div class="form-group">
+                <label>Notes</label>
+                <textarea id="configNotes" rows="3"></textarea>
+            </div>
+            <div class="controls">
+                <button class="btn btn-success" onclick="saveConfig()">Save Configuration</button>
+                <button class="btn btn-danger" onclick="closeConfigModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Response Modal -->
+    <div id="responseModal" class="modal">
+        <div class="modal-content">
+            <h2>⚠️ Respond to Alert</h2>
+            <div class="form-group">
+                <label>Alert ID: <span id="respondAlertId"></span></label>
+            </div>
+            <div class="form-group">
+                <label>Action Taken</label>
+                <select id="actionTaken">
+                    <option value="Investigated">Investigated</option>
+                    <option value="Evacuated Area">Evacuated Area</option>
+                    <option value="Ventilated">Ventilated</option>
+                    <option value="False Alarm">False Alarm</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Notes</label>
+                <textarea id="responseNotes" rows="4"></textarea>
+            </div>
+            <div class="controls">
+                <button class="btn btn-success" onclick="submitResponse()">Submit Response</button>
+                <button class="btn btn-danger" onclick="closeResponseModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification -->
+    <div id="notification" class="notification">
+        <strong id="notifTitle">Success</strong>
+        <p id="notifMessage">Action completed successfully!</p>
+    </div>
+
+    <script>
+        let gasChart, statsChart;
+        let currentAlertId = null;
+
+        // Initialize charts
+        function initCharts() {
+            const ctx = document.getElementById('gasChart').getContext('2d');
+            gasChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Gas Level (PPM)',
+                        data: [],
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+
+            const statsCtx = document.getElementById('statsChart').getContext('2d');
+            statsChart = new Chart(statsCtx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Total Alerts',
+                        data: [],
+                        backgroundColor: '#667eea'
+                    }, {
+                        label: 'Danger',
+                        data: [],
+                        backgroundColor: '#f56565'
+                    }, {
+                        label: 'Warning',
+                        data: [],
+                        backgroundColor: '#ed8936'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        // Update dashboard data
+        function updateDashboard() {
+            fetch('/data')
+                .then(res => res.json())
+                .then(data => {
+                    const latest = data.latest;
+                    if (latest) {
+                        document.getElementById('gasValue').textContent = latest.gas_value + ' PPM';
+                        document.getElementById('motionValue').textContent = latest.motion_detected ? '🚶 Motion Detected' : '✓ No Motion';
+                        document.getElementById('lastUpdate').textContent = 'Last update: ' + new Date(latest.timestamp).toLocaleString();
+
+                        // Update status indicator
+                        const statusIndicator = document.getElementById('statusIndicator');
+                        const statusEmoji = document.getElementById('statusEmoji');
+                        const statusText = document.getElementById('statusText');
+
+                        statusIndicator.className = 'status-indicator';
+                        if (latest.alert_level === 'DANGER') {
+                            statusIndicator.classList.add('status-danger');
+                            statusEmoji.textContent = '⚠️';
+                            statusText.textContent = 'DANGER';
+                            statusText.style.color = '#f56565';
+                        } else if (latest.alert_level === 'WARNING') {
+                            statusIndicator.classList.add('status-warning');
+                            statusEmoji.textContent = '⚡';
+                            statusText.textContent = 'WARNING';
+                            statusText.style.color = '#ed8936';
+                        } else {
+                            statusIndicator.classList.add('status-safe');
+                            statusEmoji.textContent = '✓';
+                            statusText.textContent = 'SAFE';
+                            statusText.style.color = '#48bb78';
+                        }
+                    }
+
+                    // Update alert history table
+                    updateAlertTable(data.history);
+                })
+                .catch(err => console.error('Error fetching data:', err));
+
+            // Update statistics
+            fetch('/statistics?days=7')
+                .then(res => res.json())
+                .then(stats => {
+                    if (stats.length > 0) {
+                        const today = stats[0];
+                        document.getElementById('totalAlerts').textContent = today.total_alerts || 0;
+                        document.getElementById('dangerCount').textContent = today.danger_count || 0;
+                        document.getElementById('warningCount').textContent = today.warning_count || 0;
+                        document.getElementById('maxGas').textContent = today.max_gas_value || 0;
+
+                        // Update stats chart
+                        statsChart.data.labels = stats.reverse().map(s => s.date);
+                        statsChart.data.datasets[0].data = stats.map(s => s.total_alerts);
+                        statsChart.data.datasets[1].data = stats.map(s => s.danger_count);
+                        statsChart.data.datasets[2].data = stats.map(s => s.warning_count);
+                        statsChart.update();
+                    }
+                })
+                .catch(err => console.error('Error fetching statistics:', err));
+
+            // Update live chart
+            fetch('/recent_alerts?hours=1')
+                .then(res => res.json())
+                .then(alerts => {
+                    if (alerts.length > 0) {
+                        gasChart.data.labels = alerts.reverse().map(a => new Date(a.timestamp).toLocaleTimeString());
+                        gasChart.data.datasets[0].data = alerts.map(a => a.gas_value);
+                        gasChart.update();
+                    }
+                })
+                .catch(err => console.error('Error fetching recent alerts:', err));
+        }
+
+        function updateAlertTable(history) {
+            const tbody = document.getElementById('alertTableBody');
+            if (history.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">No alerts found</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = history.map(alert => `
+                <tr>
+                    <td>${new Date(alert.timestamp).toLocaleString()}</td>
+                    <td><span class="badge badge-${alert.alert_level.toLowerCase()}">${alert.alert_level}</span></td>
+                    <td>${alert.gas_value} PPM</td>
+                    <td>${alert.motion_detected ? '🚶 Yes' : '✗ No'}</td>
+                    <td><button class="btn btn-primary" onclick="openResponseModal(${alert.id})">Respond</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function toggleBuzzer() {
+            fetch('/toggle_buzzer', { method: 'POST' })
+                .then(res => res.json())
+                .then(data => {
+                    showNotification('Buzzer ' + (data.buzzer_state ? 'ON' : 'OFF'), 'Buzzer state changed successfully');
+                })
+                .catch(err => {
+                    showNotification('Error', 'Failed to toggle buzzer', true);
+                });
+        }
+
+        function exportData() {
+            window.location.href = '/export_csv';
+            showNotification('Success', 'Data exported successfully');
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName + 'Tab').classList.add('active');
+        }
+
+        function openConfigModal() {
+            fetch('/config')
+                .then(res => res.json())
+                .then(config => {
+                    document.getElementById('warningThreshold').value = config.threshold_warning;
+                    document.getElementById('dangerThreshold').value = config.threshold_danger;
+                    document.getElementById('configNotes').value = config.notes || '';
+                    document.getElementById('configModal').classList.add('active');
+                });
+        }
+
+        function closeConfigModal() {
+            document.getElementById('configModal').classList.remove('active');
+        }
+
+        function saveConfig() {
+            const data = {
+                threshold_warning: parseInt(document.getElementById('warningThreshold').value),
+                threshold_danger: parseInt(document.getElementById('dangerThreshold').value),
+                notes: document.getElementById('configNotes').value
+            };
+
+            fetch('/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+            .then(res => res.json())
+            .then(result => {
+                showNotification('Success', 'Configuration saved successfully');
+                closeConfigModal();
+            })
+            .catch(err => {
+                showNotification('Error', 'Failed to save configuration', true);
+            });
+        }
+
+        function openResponseModal(alertId) {
+            currentAlertId = alertId;
+            document.getElementById('respondAlertId').textContent = alertId;
+            document.getElementById('responseModal').classList.add('active');
+        }
+
+        function closeResponseModal() {
+            document.getElementById('responseModal').classList.remove('active');
+            currentAlertId = null;
+        }
+
+        function submitResponse() {
+            const data = {
+                alert_id: currentAlertId,
+                action_taken: document.getElementById('actionTaken').value,
+                notes: document.getElementById('responseNotes').value
+            };
+
+            fetch('/respond_alert', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+            .then(res => res.json())
+            .then(result => {
+                showNotification('Success', 'Response recorded successfully');
+                closeResponseModal();
+                document.getElementById('responseNotes').value = '';
+            })
+            .catch(err => {
+                showNotification('Error', 'Failed to record response', true);
+            });
+        }
+
+        function showNotification(title, message, isError = false) {
+            const notif = document.getElementById('notification');
+            document.getElementById('notifTitle').textContent = title;
+            document.getElementById('notifMessage').textContent = message;
+            notif.style.background = isError ? '#fed7d7' : '#c6f6d5';
+            notif.style.color = isError ? '#c53030' : '#22543d';
+            notif.classList.add('show');
+            
+            setTimeout(() => {
+                notif.classList.remove('show');
+            }, 3000);
+        }
+
+        // Initialize
+        initCharts();
+        updateDashboard();
+        setInterval(updateDashboard, 2000); // Update every 2 seconds
+    </script>
+</body>
+</html>
